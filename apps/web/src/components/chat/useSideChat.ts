@@ -2,6 +2,7 @@ import { msg } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m } from "~/i18n/messages";
 import {
+  type AssistantCitation,
   CommandId,
   type ModelSelection,
   type RuntimeMode,
@@ -23,6 +24,7 @@ import { useRef } from "react";
 
 import { newMessageId, newThreadId, randomUUID } from "~/lib/utils";
 import { useComposerDraftStore } from "../../composerDraftStore";
+import { addPendingSideChatSource } from "./sideChatSources";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { readThreadShell, waitForThreadShell } from "../../state/entities";
@@ -37,8 +39,15 @@ export type SideChatMessage = Pick<
   "text" | "attachments" | "context"
 > & { readonly titleSeed: string };
 
-/** What a new side chat starts with: a message it sends, or a prompt left unsent in its composer. */
-type SideChatStart = { readonly message?: SideChatMessage; readonly draft?: string };
+/**
+ * What a new side chat starts with: a message it sends, or a prompt left unsent in its composer,
+ * and the parent passage it asks about, which the parent marks.
+ */
+type SideChatStart = {
+  readonly message?: SideChatMessage;
+  readonly draft?: string;
+  readonly source?: AssistantCitation;
+};
 
 /**
  * Starts side chats from `threadRef`, or offers none when it is null. `open` forks the thread,
@@ -97,6 +106,7 @@ export function useSideChat(input: {
         targetThreadId,
         // oxlint-disable-next-line t3code/no-untranslated-copy -- stored on the server as the thread title, shared by every viewer
         title: "Side chat",
+        ...(content.source === undefined ? {} : { source: content.source }),
       },
     });
     const outcomeUnknown =
@@ -129,6 +139,18 @@ export function useSideChat(input: {
     }
     // A reused side chat not yet loaded at the retry may turn out to have its own run.
     if (reused !== null && sideChatHasStarted(sideChat)) return start(threadRef, content, false);
+    // A resent fork keeps the passage its first send carried; one asked about another passage
+    // would mark the wrong text, so it is dropped while still empty.
+    const reusedSource = sideChat.lineage.sideChatSource;
+    if (
+      reused !== null &&
+      (reusedSource?.messageId !== content.source?.messageId ||
+        reusedSource?.start !== content.source?.start ||
+        reusedSource?.end !== content.source?.end)
+    ) {
+      discard();
+      return start(threadRef, content, false);
+    }
     if (runtimeMode !== sideChat.runtimeMode) {
       const mode = await setThreadRuntimeMode({
         environmentId: threadRef.environmentId,
@@ -175,16 +197,19 @@ export function useSideChat(input: {
     const { threadRef } = input;
     if (!threadRef || pendingRef.current) return false;
     pendingRef.current = true;
+    const releaseSource =
+      content.source === undefined ? null : addPendingSideChatSource(threadRef, content.source);
     return start(threadRef, content).finally(() => {
       pendingRef.current = false;
+      releaseSource?.();
     });
   };
   return {
     available: input.threadRef !== null,
     open: useStableCallback((message?: SideChatMessage) => begin(message ? { message } : {})),
-    openDraft: useStableCallback((draft: string) => {
+    openDraft: useStableCallback((draft: string, source?: AssistantCitation) => {
       if (!input.threadRef || pendingRef.current) return false;
-      void begin({ draft });
+      void begin(source === undefined ? { draft } : { draft, source });
       return true;
     }),
   };

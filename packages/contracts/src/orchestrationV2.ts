@@ -1,3 +1,4 @@
+import { AssistantCitation } from "./assistantCitations.ts";
 import { OrchestrationMessageContext } from "./composerContext.ts";
 import { withRecordIdTable } from "./orchestrationV2IdTable.ts";
 import { withCompactShellWire } from "./orchestrationV2ShellWire.ts";
@@ -245,6 +246,8 @@ export const OrchestrationV2AppThreadLineage = Schema.Struct({
   relationshipToParent: Schema.NullOr(Schema.Literals(["fork", "subagent"])),
   rootThreadId: ThreadId,
   sideChat: Schema.optional(Schema.Boolean),
+  /** The parent passage a side chat was asked about, so the parent can mark it. */
+  sideChatSource: Schema.optional(AssistantCitation),
   /** An agent step of a workflow run, which the thread's `workflowRun` names. */
   workflowStep: Schema.optional(Schema.Boolean),
 });
@@ -4177,6 +4180,8 @@ export const OrchestrationV2Command = Schema.Union([
     sourcePoint: OrchestrationV2ThreadForkSourcePoint,
     title: Schema.optional(TrimmedNonEmptyString),
     sideChat: Schema.optional(Schema.Boolean),
+    /** Only with `sideChat`: a passage of the source thread the side chat asks about. */
+    sideChatSource: Schema.optional(AssistantCitation),
     createdAt: Schema.optional(Schema.DateTimeUtc),
   }),
   Schema.Struct({
