@@ -1,4 +1,5 @@
 import {
+  AssistantCitation,
   ContextTransferId,
   OrchestrationV2Actor,
   OrchestrationV2AppThread,
@@ -61,6 +62,8 @@ export interface ThreadForkServiceV2Shape {
     readonly targetThreadId: ThreadId;
     readonly title?: string;
     readonly sideChat?: boolean;
+    /** Only with `sideChat`: the source passage the side chat asks about. */
+    readonly sideChatSource?: AssistantCitation;
     /** The group the fork joins: its source's, or one made for both. Not for a side chat. */
     readonly group?: ThreadGroup;
     readonly createdBy: OrchestrationV2Actor;
@@ -93,6 +96,16 @@ export const layer: Layer.Layer<ThreadForkServiceV2> = Layer.succeed(
           cause: sourceLineage.sideChat
             ? "A side chat cannot start another side chat."
             : "A subagent cannot start a side chat.",
+        });
+      }
+      if (
+        input.sideChatSource !== undefined &&
+        input.sideChatSource.threadId !== input.sourceProjection.thread.id
+      ) {
+        return yield* new ThreadForkPlanError({
+          sourceThreadId: input.sourceProjection.thread.id,
+          targetThreadId: input.targetThreadId,
+          cause: "A side chat's source passage must come from the thread it forks.",
         });
       }
       if (sourceRun !== null && !isForkableSourceRunStatus(sourceRun.status)) {
@@ -132,6 +145,9 @@ export const layer: Layer.Layer<ThreadForkServiceV2> = Layer.succeed(
           relationshipToParent: "fork",
           rootThreadId: input.sourceProjection.thread.lineage.rootThreadId,
           ...(input.sideChat ? { sideChat: true } : {}),
+          ...(input.sideChat && input.sideChatSource !== undefined
+            ? { sideChatSource: input.sideChatSource }
+            : {}),
         },
         forkedFrom:
           sourceRun === null

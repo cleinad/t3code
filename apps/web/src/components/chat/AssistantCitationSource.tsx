@@ -1,7 +1,7 @@
 import type { LegendListRef } from "@legendapp/list/react";
 import type { AssistantCitation, MessageId, ScopedThreadRef } from "@t3tools/contracts";
 import { msg } from "gt-react";
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import {
   resolveAssistantCitationRange,
   type AssistantCitationSourceAnchor,
@@ -9,6 +9,12 @@ import {
 import { m } from "~/i18n/messages";
 import { toastManager } from "../ui/toast";
 import { observeResize } from "~/lib/observeResize";
+import { useRightPanelStore } from "../../rightPanelStore";
+import {
+  paintSideChatSources,
+  useActiveSideChatId,
+  useMessageSideChatSources,
+} from "./sideChatSources";
 
 const CITATION_PULSE_DURATION_MS = 650;
 const CITATION_HIGHLIGHT_HOLD_MS = 1575;
@@ -371,6 +377,45 @@ export function AssistantCitationSource({
     if (!root || !list || !request || request.citation.messageId !== messageId) return;
     return observeAssistantCitationSource({ root, itemKey, request, list });
   }, [itemKey, listRef, messageId, request]);
+
+  const sideChatSources = useMessageSideChatSources(threadRef, messageId);
+  const activeSideChatId = useActiveSideChatId(threadRef);
+  // Layout effect: the passage is marked in the same frame as the click that asked about it.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- paints this reply's side chat sources with the CSS highlight registry and opens a side chat from a click on its passage
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root || !threadRef || sideChatSources.length === 0) return;
+    const painter = paintSideChatSources(root, sideChatSources, activeSideChatId);
+    const onClick = (event: MouseEvent) => {
+      if (event.button !== 0 || event.defaultPrevented) return;
+      // A drag that selects text, or a click on a link or control, is not a request to open.
+      if (!(root.ownerDocument.getSelection()?.isCollapsed ?? true)) return;
+      if ((event.target as Element | null)?.closest?.("a, button, input, textarea, select")) return;
+      const threadId = painter.sourceAt(event)?.threadId;
+      if (!threadId) return;
+      useRightPanelStore.getState().openThread(threadRef, threadId);
+    };
+    // Text highlights cannot set a cursor, so the reply takes the pointer over a passage.
+    const onPointerMove = (event: PointerEvent) => {
+      const source = event.buttons === 0 ? painter.sourceAt(event) : null;
+      painter.setHovered(source);
+      root.style.cursor = source ? "pointer" : "";
+    };
+    const onPointerLeave = () => {
+      painter.setHovered(null);
+      root.style.cursor = "";
+    };
+    root.addEventListener("click", onClick);
+    root.addEventListener("pointermove", onPointerMove);
+    root.addEventListener("pointerleave", onPointerLeave);
+    return () => {
+      root.removeEventListener("click", onClick);
+      root.removeEventListener("pointermove", onPointerMove);
+      root.removeEventListener("pointerleave", onPointerLeave);
+      root.style.cursor = "";
+      painter.dispose();
+    };
+  }, [activeSideChatId, sideChatSources, threadRef]);
 
   return (
     <div

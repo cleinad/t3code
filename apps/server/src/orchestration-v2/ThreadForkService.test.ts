@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import {
+  type AssistantCitation,
   ContextTransferId,
   EnvironmentId,
   MessageId,
@@ -110,7 +111,10 @@ function makeSourceProjection(sourceRun: OrchestrationV2Run): OrchestrationV2Thr
 const planFork = (
   sourceRun: OrchestrationV2Run,
   sourceProjection = makeSourceProjection(sourceRun),
-  options: { readonly sideChat?: boolean } = {},
+  options: {
+    readonly sideChat?: boolean;
+    readonly sideChatSource?: AssistantCitation;
+  } = {},
 ) =>
   Effect.gen(function* () {
     const service = yield* ThreadForkService.ThreadForkServiceV2;
@@ -194,6 +198,34 @@ it.effect("resets a fork's pin, snooze, settle and delegation state but keeps it
       threadId: sourceThreadId,
       runId: sourceRunId,
     });
+  }),
+);
+
+it.effect("keeps a side chat's source passage only when it names the source thread", () =>
+  Effect.gen(function* () {
+    const sourceRun = makeSourceRun("completed");
+    const citation: AssistantCitation = {
+      version: 1,
+      environmentId: EnvironmentId.make("environment:local"),
+      threadId: sourceThreadId,
+      messageId: MessageId.make("message:answer"),
+      text: "the passage",
+      start: 4,
+      end: 15,
+      prefix: "see ",
+      suffix: ".",
+    };
+    const sideChat = yield* planFork(sourceRun, makeSourceProjection(sourceRun), {
+      sideChat: true,
+      sideChatSource: citation,
+    });
+    assert.deepEqual(sideChat.targetThread.lineage.sideChatSource, citation);
+
+    const foreign = yield* planFork(sourceRun, makeSourceProjection(sourceRun), {
+      sideChat: true,
+      sideChatSource: { ...citation, threadId: ThreadId.make("thread:other") },
+    }).pipe(Effect.flip);
+    assert.equal(foreign.cause, "A side chat's source passage must come from the thread it forks.");
   }),
 );
 

@@ -2,6 +2,7 @@ import { msg } from "gt-i18n";
 import { translatableMessage } from "../errors/translatable.ts";
 import { remapComposerContextAttachments } from "@t3tools/shared/composerContextReferences";
 import {
+  type AssistantCitation,
   type ThreadLinkedPullRequest,
   CommandId,
   CheckpointId,
@@ -286,6 +287,8 @@ export interface ForkSideChatInput extends CommandMetadata {
   readonly sourceThreadId: ThreadId;
   readonly targetThreadId: ThreadId;
   readonly title?: string;
+  /** The source thread's passage the side chat asks about. */
+  readonly source?: AssistantCitation;
 }
 
 export interface MergeThreadBackInput extends CommandMetadata {
@@ -1240,6 +1243,7 @@ export const forkSideChat = Effect.fn("EnvironmentCommands.forkSideChat")(functi
       sourcePoint: { type: "latest_stable" },
       sideChat: true,
       ...(input.title === undefined ? {} : { title: input.title }),
+      ...(input.source === undefined ? {} : { sideChatSource: input.source }),
     }),
   );
 });
