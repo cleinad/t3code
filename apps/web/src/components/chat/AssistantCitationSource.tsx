@@ -395,9 +395,24 @@ export function AssistantCitationSource({
       if (!threadId) return;
       useRightPanelStore.getState().openThread(threadRef, threadId);
     };
+    // Text highlights cannot set a cursor, so the reply takes the pointer over a passage.
+    const onPointerMove = (event: PointerEvent) => {
+      const source = event.buttons === 0 ? painter.sourceAt(event) : null;
+      painter.setHovered(source);
+      root.style.cursor = source ? "pointer" : "";
+    };
+    const onPointerLeave = () => {
+      painter.setHovered(null);
+      root.style.cursor = "";
+    };
     root.addEventListener("click", onClick);
+    root.addEventListener("pointermove", onPointerMove);
+    root.addEventListener("pointerleave", onPointerLeave);
     return () => {
       root.removeEventListener("click", onClick);
+      root.removeEventListener("pointermove", onPointerMove);
+      root.removeEventListener("pointerleave", onPointerLeave);
+      root.style.cursor = "";
       painter.dispose();
     };
   }, [activeSideChatId, sideChatSources, threadRef]);

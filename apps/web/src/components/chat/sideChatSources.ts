@@ -120,15 +120,24 @@ export function useActiveSideChatId(threadRef: ScopedThreadRef | undefined): str
 
 const HIGHLIGHT = "t3-side-chat-source";
 const ACTIVE_HIGHLIGHT = "t3-side-chat-source-active";
+const HOVER_HIGHLIGHT = "t3-side-chat-source-hover";
+const ACTIVE_HOVER_HIGHLIGHT = "t3-side-chat-source-active-hover";
 /** On the root while any source is painted; the `::highlight` rules match only under it. */
 const MARKER = "data-side-chat-sources";
 const FORMULA_ATTRIBUTE = "data-side-chat-source";
+const FORMULA_HOVER_ATTRIBUTE = "data-side-chat-source-hover";
 const MATH_SELECTOR = "[data-markdown-math]";
 
 /** Per window: a popped-out thread paints in its own document's registry. */
 const registries = new WeakMap<
   Window,
-  { readonly normal: Highlight; readonly active: Highlight; painters: number }
+  {
+    readonly normal: Highlight;
+    readonly active: Highlight;
+    readonly hover: Highlight;
+    readonly activeHover: Highlight;
+    painters: number;
+  }
 >();
 
 function windowRegistry(view: (Window & typeof globalThis) | null) {
@@ -136,18 +145,33 @@ function windowRegistry(view: (Window & typeof globalThis) | null) {
   const existing = registries.get(view);
   if (existing) return existing;
   if (typeof view.Highlight === "undefined" || !view.CSS?.highlights) return null;
-  const registry = { normal: new view.Highlight(), active: new view.Highlight(), painters: 0 };
+  const registry = {
+    normal: new view.Highlight(),
+    active: new view.Highlight(),
+    hover: new view.Highlight(),
+    activeHover: new view.Highlight(),
+    painters: 0,
+  };
   // Beneath find matches and citation pulses, which carry their own stronger colours.
-  registry.normal.priority = -1;
-  registry.active.priority = -1;
+  for (const highlight of [
+    registry.normal,
+    registry.active,
+    registry.hover,
+    registry.activeHover,
+  ]) {
+    highlight.priority = -1;
+  }
   view.CSS.highlights.set(HIGHLIGHT, registry.normal);
   view.CSS.highlights.set(ACTIVE_HIGHLIGHT, registry.active);
+  view.CSS.highlights.set(HOVER_HIGHLIGHT, registry.hover);
+  view.CSS.highlights.set(ACTIVE_HOVER_HIGHLIGHT, registry.activeHover);
   registries.set(view, registry);
   return registry;
 }
 
 interface PaintedSource {
   readonly source: SideChatSource;
+  readonly active: boolean;
   readonly ranges: Range[];
   readonly formulas: HTMLElement[];
 }
@@ -155,23 +179,50 @@ interface PaintedSource {
 /**
  * Paints `sources` in the reply under `root` and repaints when its DOM changes, as when code
  * highlighting or a formula renders late. Formulas take a whole tint instead of a text highlight,
- * which would paint through their SVG strokes. Returns the clean-up and a hit test for clicks.
+ * which would paint through their SVG strokes. Returns the clean-up, a hit test for clicks, and
+ * the hover shade for the passage under the pointer.
  */
 export function paintSideChatSources(
   root: HTMLElement,
   sources: ReadonlyArray<SideChatSource>,
   activeThreadId: string | null,
-): { dispose: () => void; sourceAt: (event: MouseEvent) => SideChatSource | null } {
+): {
+  dispose: () => void;
+  sourceAt: (event: MouseEvent) => SideChatSource | null;
+  setHovered: (source: SideChatSource | null) => void;
+} {
   const document = root.ownerDocument;
   const shared = windowRegistry(document.defaultView);
   let painted: PaintedSource[] = [];
+  let hovered: SideChatSource | null = null;
+  const highlightFor = (entry: PaintedSource, hover: boolean) =>
+    hover
+      ? entry.active
+        ? shared?.activeHover
+        : shared?.hover
+      : entry.active
+        ? shared?.active
+        : shared?.normal;
+  const shade = (entry: PaintedSource, hover: boolean) => {
+    for (const range of entry.ranges) {
+      highlightFor(entry, !hover)?.delete(range);
+      highlightFor(entry, hover)?.add(range);
+    }
+    for (const formula of entry.formulas) {
+      if (hover) formula.setAttribute(FORMULA_HOVER_ATTRIBUTE, "");
+      else formula.removeAttribute(FORMULA_HOVER_ATTRIBUTE);
+    }
+  };
   const clear = () => {
     for (const entry of painted) {
       for (const range of entry.ranges) {
-        shared?.normal.delete(range);
-        shared?.active.delete(range);
+        highlightFor(entry, false)?.delete(range);
+        highlightFor(entry, true)?.delete(range);
       }
-      for (const formula of entry.formulas) formula.removeAttribute(FORMULA_ATTRIBUTE);
+      for (const formula of entry.formulas) {
+        formula.removeAttribute(FORMULA_ATTRIBUTE);
+        formula.removeAttribute(FORMULA_HOVER_ATTRIBUTE);
+      }
     }
     painted = [];
   };
@@ -182,7 +233,7 @@ export function paintSideChatSources(
       const range = resolveAssistantCitationRange(root, source.citation);
       if (!range) continue;
       const active = source.threadId !== null && source.threadId === activeThreadId;
-      const entry: PaintedSource = { source, ranges: [], formulas: [] };
+      const entry: PaintedSource = { source, active, ranges: [], formulas: [] };
       const ancestor = range.commonAncestorContainer;
       const container = ancestor instanceof Element ? ancestor : ancestor.parentElement;
       let rest = range.cloneRange();
@@ -196,12 +247,13 @@ export function paintSideChatSources(
         rest.setStartAfter(formula);
       }
       if (!rest.collapsed) entry.ranges.push(rest);
-      for (const part of entry.ranges) (active ? shared?.active : shared?.normal)?.add(part);
+      for (const part of entry.ranges) highlightFor(entry, false)?.add(part);
       painted.push(entry);
     }
     for (const [formula, active] of formulaTints) {
       formula.setAttribute(FORMULA_ATTRIBUTE, active ? "active" : "");
     }
+    for (const entry of painted) if (entry.source === hovered) shade(entry, true);
   };
 
   if (shared) shared.painters += 1;
@@ -242,6 +294,14 @@ export function paintSideChatSources(
         }
       }
       return hit?.source ?? null;
+    },
+    setHovered: (source) => {
+      if (source === hovered) return;
+      for (const entry of painted) {
+        if (entry.source === hovered) shade(entry, false);
+        if (entry.source === source) shade(entry, true);
+      }
+      hovered = source;
     },
   };
 }
