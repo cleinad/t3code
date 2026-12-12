@@ -10180,7 +10180,7 @@
   "a35ead4a249eb413": "Could not delete the side chat",
   "1c6364f171ad0ff0": "Adds this side chat to the main thread's next message.",
   "45c215da3febd92d": "Delete side chat",
-  "62f78eb2a68beddf": "Close side chat",
+  "1ca0bd5842495b31": ["Side chat of ", ["parent"]],
   "a5e57fdfde50aade": "Add to chat",
   "492a438bf9dbd45d": "This side chat was deleted.",
   "255a537ab23ddd2d": "This thread is no longer available.",

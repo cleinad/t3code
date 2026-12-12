@@ -822,11 +822,16 @@ const ConversationTimeline = memo(function ConversationTimeline({
       : -1;
   const restoringAlwaysRender =
     restoringThreadPosition && restoreRowIndex >= 0 ? { indices: [restoreRowIndex] } : undefined;
+  // Embedded in its parent's panel, a side chat's parent is the view around it.
+  const parentDivider =
+    parentThreadLink?.sideChat === true && parentThreadLink.open === undefined
+      ? null
+      : parentThreadLink;
   const showsEmptyState =
     rows.length === 0 &&
     unmatchedPendingApprovals.length === 0 &&
     !isWorking &&
-    parentThreadLink === null &&
+    parentDivider === null &&
     historyControls === undefined &&
     footer === null;
   const [listOpening, setListOpening] = useState<TimelineListOpening>(() =>
@@ -1411,7 +1416,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     />
   );
   const listHeaderLeadingContent =
-    parentThreadLink === null ? (
+    parentDivider === null ? (
       topFadeEnabled ? (
         TIMELINE_LIST_FADE_HEADER
       ) : (
@@ -1422,8 +1427,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
         <div className="chat-content-lane pt-1 sm:pt-2">
           <TimelineSystemDivider
             label={
-              parentThreadLink.relation?.label ??
-              (parentThreadLink.sideChat
+              parentDivider.relation?.label ??
+              (parentDivider.sideChat
                 ? gt({
                     context: "divider label; the parent thread title follows as a link",
                   })`Context from`
@@ -1432,16 +1437,16 @@ const ConversationTimeline = memo(function ConversationTimeline({
                   })`Subagent of`)
             }
             detail={
-              parentThreadLink.environmentLabel === undefined
-                ? parentThreadLink.title
-                : gt`${{ title: parentThreadLink.title }} on ${{ environment: parentThreadLink.environmentLabel }}`
+              parentDivider.environmentLabel === undefined
+                ? parentDivider.title
+                : gt`${{ title: parentDivider.title }} on ${{ environment: parentDivider.environmentLabel }}`
             }
-            icon={parentThreadLink.sideChat ? MessagesSquareIcon : BotIcon}
-            {...(parentThreadLink.open === undefined
+            icon={parentDivider.sideChat ? MessagesSquareIcon : BotIcon}
+            {...(parentDivider.open === undefined
               ? {}
               : {
-                  actionLabel: parentThreadLink.relation?.actionLabel ?? gt`Open parent thread`,
-                  onAction: parentThreadLink.open,
+                  actionLabel: parentDivider.relation?.actionLabel ?? gt`Open parent thread`,
+                  onAction: parentDivider.open,
                 })}
           />
         </div>
@@ -1449,9 +1454,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
     );
   const listHeader = (
     <>
-      {parentThreadLink === null ? listHeaderLeadingContent : null}
+      {parentDivider === null ? listHeaderLeadingContent : null}
       {historyControls ? <TimelineHistoryControl {...historyControls} /> : null}
-      {parentThreadLink !== null ? listHeaderLeadingContent : null}
+      {parentDivider !== null ? listHeaderLeadingContent : null}
     </>
   );
 

@@ -10337,7 +10337,7 @@
   "a35ead4a249eb413": "No se pudo eliminar el chat lateral",
   "1c6364f171ad0ff0": "Añade este chat lateral al próximo mensaje del hilo principal.",
   "45c215da3febd92d": "Eliminar chat lateral",
-  "62f78eb2a68beddf": "Cerrar chat lateral",
+  "1ca0bd5842495b31": ["Chat lateral de ", ["parent"]],
   "a5e57fdfde50aade": "Añadir al chat",
   "492a438bf9dbd45d": "Este chat lateral se eliminó.",
   "255a537ab23ddd2d": "Este hilo ya no está disponible.",

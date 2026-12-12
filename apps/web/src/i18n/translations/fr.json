@@ -10414,7 +10414,7 @@
   "a35ead4a249eb413": "Impossible de supprimer la discussion annexe",
   "1c6364f171ad0ff0": "Ajoute cette discussion annexe au prochain message du fil principal.",
   "45c215da3febd92d": "Supprimer la discussion annexe",
-  "62f78eb2a68beddf": "Fermer la discussion annexe",
+  "1ca0bd5842495b31": ["Discussion annexe de ", ["parent"]],
   "a5e57fdfde50aade": "Ajouter à la discussion",
   "492a438bf9dbd45d": "Cette discussion annexe a été supprimée.",
   "255a537ab23ddd2d": "Ce fil n’est plus disponible.",

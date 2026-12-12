@@ -125,6 +125,7 @@ import { previewBridge } from "./preview/previewBridge";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
 import { preventThumbButtonFocus, takeThumbButtonNavigation } from "./preview/thumbButtons";
 import { PierreEntryIcon } from "./chat/PierreEntryIcon";
+import { RightPanelTabActionsSlot } from "./chat/rightPanelTabActions";
 import { resolvePullRequestState } from "./pullRequest/pullRequestPresentation";
 import { resolvePullRequestReferenceHost } from "./pullRequest/pullRequestDetail.logic";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
@@ -1128,6 +1129,14 @@ function RightPanelTab(
         ? sideChatShell.title
         : formatSubagentDisplayTitle(sideChatShell.title);
   const sideChatState = sideChatTabState(sideChatShell);
+  // A side chat has no header row, so its tooltip says which thread it came from.
+  const sideChatParentId =
+    sideChatShell?.lineage.sideChat === true ? sideChatShell.lineage.parentThreadId : null;
+  const sideChatParent = useQuietThreadShell(
+    sideChatParentId !== null && props.environmentId !== null
+      ? scopeThreadRef(props.environmentId, sideChatParentId)
+      : null,
+  );
   const subagentsTabState =
     surface.kind !== "subagents" ||
     props.subagentsStatus === null ||
@@ -1240,6 +1249,13 @@ function RightPanelTab(
                 environmentId={props.environmentId}
                 title={title}
               />
+            ) : sideChatParent !== null ? (
+              <span className="flex flex-col">
+                <span>{title}</span>
+                <span className="text-muted-foreground">
+                  {gt`Side chat of ${{ parent: sideChatParent.title }}`}
+                </span>
+              </span>
             ) : (
               title
             )
@@ -1297,6 +1313,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     endId: string;
   } | null>(null);
   const [addSurfaceMenuOpen, setAddSurfaceMenuOpen] = useState(false);
+  const [tabActionsSlot, setTabActionsSlot] = useState<HTMLDivElement | null>(null);
   const [tabScrollState, setTabScrollState] = useState({
     hasOverflow: false,
     canScrollLeft: false,
@@ -1935,6 +1952,11 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             </div>
           ) : null}
         </div>
+        <div
+          ref={setTabActionsSlot}
+          className="flex h-full shrink-0 items-center gap-0.5 empty:hidden [-webkit-app-region:no-drag]"
+          data-right-panel-tab-actions
+        />
         {props.layoutControls}
         {ownsDesktopTitleBar && !props.layoutControls ? (
           <span aria-hidden className="hidden w-24 shrink-0 wco:block" />
@@ -1973,7 +1995,9 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             sideChatDisabledReason={props.sideChatDisabledReason ?? null}
           />
         ) : (
-          props.children
+          <RightPanelTabActionsSlot value={tabActionsSlot}>
+            {props.children}
+          </RightPanelTabActionsSlot>
         )}
       </div>
     </PreviewPanelShell>

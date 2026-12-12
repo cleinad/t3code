@@ -20,8 +20,16 @@ import {
 import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
 import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
 import { T, useGT, useMessages } from "gt-react";
-import { ArrowLeftIcon, ArrowUpRightIcon, SquareIcon, Trash2Icon, XIcon } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  ArrowLeftIcon,
+  ArrowUpRightIcon,
+  MessageSquarePlusIcon,
+  SquareIcon,
+  Trash2Icon,
+  XIcon,
+} from "lucide-react";
+import { use, useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 import { useClosedViewStore } from "../../closedViewStore";
 import { useComposerDraftStore } from "../../composerDraftStore";
@@ -57,6 +65,7 @@ import { toastManager } from "../ui/toast";
 import { AgentElapsed } from "./AgentElapsed";
 import { BackgroundThreadContext } from "./backgroundThread";
 import { ThreadRelationshipIcon, threadRelationshipStatusLabel } from "./ThreadRelationshipIcon";
+import { RightPanelTabActionsSlot } from "./rightPanelTabActions";
 import { closeThreadFindIn } from "./threadFindStore";
 import {
   projectionToTimingSource,
@@ -139,6 +148,7 @@ export default function SideThreadPane(props: {
   const m = useMessages();
   const threadRef = scopeThreadRef(parentRef.environmentId, threadId);
   const poppedOut = useThreadPopout(threadRef) !== undefined;
+  const tabActionsSlot = use(RightPanelTabActionsSlot);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the parent panel as host in the panel store, and closes this side chat's find with its pane
   useEffect(() => {
     // A popped-out thread is not shown here, so its panel actions stay its own.
@@ -341,44 +351,48 @@ export default function SideThreadPane(props: {
       className="flex h-full min-h-0 flex-col"
     >
       {isSideChat ? (
-        <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1 pl-3">
-          <h2 className="min-w-0 flex-1 truncate text-xs font-medium">{title}</h2>
-          <SharedTooltipTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="xs"
-                aria-disabled={!canAddToChat || undefined}
-                onClick={addToChat}
+        // The tab shows the title and its close button, so the actions join it in the tab strip.
+        tabActionsSlot === null ? null : (
+          createPortal(
+            <>
+              <SharedTooltipTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={gt`Add to chat`}
+                    aria-disabled={!canAddToChat || undefined}
+                    onClick={addToChat}
+                  >
+                    <MessageSquarePlusIcon className="size-4" />
+                  </Button>
+                }
+                label={
+                  canAddToChat
+                    ? gt`Adds this side chat to the main thread's next message.`
+                    : gt`Available after the first message.`
+                }
+                side="bottom"
+              />
+              <SharedTooltipTrigger
+                render={<span className="flex shrink-0" />}
+                label={gt`Delete side chat`}
+                side="bottom"
               >
-                <T>Add to chat</T>
-              </Button>
-            }
-            label={
-              canAddToChat
-                ? gt`Adds this side chat to the main thread's next message.`
-                : gt`Available after the first message.`
-            }
-            side="bottom"
-          />
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label={gt`Delete side chat`}
-            disabled={!canOperate || shell === null || deleting}
-            onClick={() => void deleteSideChat()}
-          >
-            <Trash2Icon />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label={gt`Close side chat`}
-            onClick={props.onClose}
-          >
-            <XIcon />
-          </Button>
-        </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={gt`Delete side chat`}
+                  disabled={!canOperate || shell === null || deleting}
+                  onClick={() => void deleteSideChat()}
+                >
+                  <Trash2Icon className="size-4" />
+                </Button>
+              </SharedTooltipTrigger>
+            </>,
+            tabActionsSlot,
+          )
+        )
       ) : (
         <SubagentPaneHeader
           title={title}
