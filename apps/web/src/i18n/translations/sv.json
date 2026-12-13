@@ -10302,7 +10302,7 @@
   "a35ead4a249eb413": "Kunde inte ta bort sidochatten",
   "1c6364f171ad0ff0": "Lägger till den här sidochatten i huvudtrådens nästa meddelande.",
   "45c215da3febd92d": "Ta bort sidochatt",
-  "62f78eb2a68beddf": "Stäng sidochatt",
+  "1ca0bd5842495b31": ["Sidochatt till ", ["parent"]],
   "a5e57fdfde50aade": "Lägg till i chatten",
   "492a438bf9dbd45d": "Den här sidochatten togs bort.",
   "255a537ab23ddd2d": "Den här tråden är inte längre tillgänglig.",

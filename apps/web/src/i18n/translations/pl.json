@@ -11330,7 +11330,7 @@
   "a35ead4a249eb413": "Nie udało się usunąć czatu bocznego",
   "1c6364f171ad0ff0": "Dodaje ten czat boczny do następnej wiadomości głównego wątku.",
   "45c215da3febd92d": "Usuń czat boczny",
-  "62f78eb2a68beddf": "Zamknij czat boczny",
+  "1ca0bd5842495b31": ["Czat boczny wątku ", ["parent"]],
   "a5e57fdfde50aade": "Dodaj do czatu",
   "492a438bf9dbd45d": "Ten czat boczny został usunięty.",
   "255a537ab23ddd2d": "Ten wątek nie jest już dostępny.",
