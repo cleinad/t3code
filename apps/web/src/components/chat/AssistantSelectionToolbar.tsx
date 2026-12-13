@@ -19,9 +19,30 @@ import {
   resolveSelectionToolbarPosition,
 } from "~/lib/selectionActions";
 import { useOwnerWindow } from "~/lib/ownerWindow";
+import { formatShortcutLabel } from "~/keybindings";
+import { isMacPlatform } from "~/lib/utils";
 import { Button } from "../ui/button";
+import { Kbd } from "../ui/kbd";
 import { usePortalContainer } from "../ui/portal-container";
 import { BackgroundThreadContext } from "./backgroundThread";
+
+// Mod+N presses the toolbar's Nth shortcut button while it is open, ahead of thread jumps.
+const SHORTCUT_KEYS = ["1", "2"] as const;
+
+function ariaShortcut(key: (typeof SHORTCUT_KEYS)[number]) {
+  return `${isMacPlatform(navigator.platform) ? "Meta" : "Control"}+${key}`;
+}
+
+function shortcutLabel(key: (typeof SHORTCUT_KEYS)[number]) {
+  return formatShortcutLabel({
+    key,
+    modKey: true,
+    metaKey: false,
+    ctrlKey: false,
+    shiftKey: false,
+    altKey: false,
+  });
+}
 
 export function AssistantSelectionToolbar({
   viewport,
@@ -163,8 +184,28 @@ export function AssistantSelectionToolbar({
       onDismiss: clear,
     });
     actionsRef.current = actions;
-    const focusActions = (event: KeyboardEvent) => {
+    const onKeyDown = (event: KeyboardEvent) => {
       const toolbar = toolbarRef.current;
+      const mac = isMacPlatform(navigator.platform);
+      const shortcutKey = SHORTCUT_KEYS.find((key) => event.code === `Digit${key}`);
+      if (
+        toolbar &&
+        shortcutKey &&
+        (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) &&
+        !event.shiftKey &&
+        !event.altKey &&
+        !event.isComposing &&
+        !event.defaultPrevented
+      ) {
+        const action = toolbar.querySelector<HTMLButtonElement>(
+          `button[data-shortcut="${shortcutKey}"]:enabled`,
+        );
+        if (!action) return;
+        event.preventDefault();
+        event.stopPropagation();
+        action.click();
+        return;
+      }
       if (
         event.key !== "Tab" ||
         event.shiftKey ||
@@ -185,10 +226,10 @@ export function AssistantSelectionToolbar({
       action.focus({ preventScroll: true });
     };
     // Tab belongs to the foreground chat; a background timeline only follows its selection.
-    if (!backgroundThread) view.document.addEventListener("keydown", focusActions, true);
+    if (!backgroundThread) view.document.addEventListener("keydown", onKeyDown, true);
     view.document.addEventListener("selectionchange", actions.selectionChanged);
     return () => {
-      view.document.removeEventListener("keydown", focusActions, true);
+      view.document.removeEventListener("keydown", onKeyDown, true);
       view.document.removeEventListener("selectionchange", actions.selectionChanged);
       actions.dispose();
       actionsRef.current = null;
@@ -242,19 +283,31 @@ export function AssistantSelectionToolbar({
           size="sm"
           variant="ghost"
           disabled={tooLong}
+          data-shortcut="1"
           aria-label={tooLong ? gt`Selection is too long to cite` : gt`Cite selection in composer`}
+          aria-keyshortcuts={backgroundThread ? undefined : ariaShortcut("1")}
           onClick={cite}
         >
           <QuoteIcon aria-hidden="true" />
           {tooLong
             ? gt`Shorten selection`
             : gt({ context: "verb, button that quotes the selected text" })`Cite`}
+          {backgroundThread || tooLong ? null : <Kbd dir="ltr">{shortcutLabel("1")}</Kbd>}
         </Button>
       ) : null}
       {onAskInSideChat ? (
-        <Button type="button" size="sm" variant="ghost" disabled={tooLong} onClick={askInSideChat}>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={tooLong}
+          data-shortcut="2"
+          aria-keyshortcuts={backgroundThread ? undefined : ariaShortcut("2")}
+          onClick={askInSideChat}
+        >
           <MessagesSquareIcon aria-hidden="true" />
           {gt`Ask in side chat`}
+          {backgroundThread || tooLong ? null : <Kbd dir="ltr">{shortcutLabel("2")}</Kbd>}
         </Button>
       ) : null}
       {readable ? (
