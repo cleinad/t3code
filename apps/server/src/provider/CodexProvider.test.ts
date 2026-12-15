@@ -17,6 +17,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   applyPreferredCodexDefaultModel,
   checkCodexProviderStatus,
+  codexAppServerEnvironment,
   codexCustomEndpoint,
   codexRoutesSpendNativeQuota,
   makeCodexSkillsProbe,
@@ -330,6 +331,13 @@ it("uses standard routing when the catalog has no default service tier", () => {
       currentValue: "default",
     },
   ]);
+});
+
+it("keeps T3's loopback MCP endpoint off the system proxy", () => {
+  const environment = codexAppServerEnvironment({ PATH: "/bin", NO_PROXY: "corp.example" });
+  assert.strictEqual(environment.NO_PROXY, "corp.example,127.0.0.1,localhost,::1");
+  assert.strictEqual(environment.no_proxy, environment.NO_PROXY);
+  assert.strictEqual(codexAppServerEnvironment({ NO_PROXY: "*" }).NO_PROXY, "*");
 });
 
 it("marks the most preferred available model as default", () => {
