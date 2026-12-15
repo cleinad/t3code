@@ -604,12 +604,34 @@ const requestCodexChatGptModels = Effect.fn("requestCodexChatGptModels")(functio
   );
 });
 
+const LOOPBACK_HOSTS = ["127.0.0.1", "localhost", "::1"];
+
+// Codex reads the macOS system proxy but not its bypass list, so a local proxy (Clash and
+// the like) answers T3's loopback MCP endpoint with a 502 and the agent loses T3's tools.
+const loopbackProxyBypass = (environment: NodeJS.ProcessEnv | undefined) => {
+  // The child inherits the server's own environment under the one passed here.
+  const existing = (
+    environment?.NO_PROXY ??
+    environment?.no_proxy ??
+    process.env.NO_PROXY ??
+    process.env.no_proxy ??
+    ""
+  )
+    .split(",")
+    .map((host) => host.trim())
+    .filter((host) => host.length > 0);
+  if (existing.includes("*")) return {};
+  const noProxy = [...new Set([...existing, ...LOOPBACK_HOSTS])].join(",");
+  return { NO_PROXY: noProxy, no_proxy: noProxy };
+};
+
 /** Set originator at spawn; the pre-initialize refresh otherwise overwrites shared cache with plain-CLI models. */
 export const codexAppServerEnvironment = (
   environment: NodeJS.ProcessEnv | undefined,
 ): NodeJS.ProcessEnv => ({
   CODEX_INTERNAL_ORIGINATOR_OVERRIDE: CODEX_CLIENT_NAME,
   ...environment,
+  ...loopbackProxyBypass(environment),
 });
 
 export function buildCodexInitializeParams(): CodexSchema.V1InitializeParams {
